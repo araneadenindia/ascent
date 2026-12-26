@@ -126,6 +126,48 @@ export function sha256Hex(value) {
   return crypto.createHash("sha256").update(String(value)).digest("hex");
 }
 
+function getSessionSigningSecret() {
+  return (
+    process.env.ENCRYPTION_MASTER_KEY ||
+    process.env.ADMIN_ACCESS_KEY ||
+    process.env.INITIAL_ADMIN_PASSWORD ||
+    "ascent-local-session-fallback-key"
+  );
+}
+
+function signSessionPayload(payload) {
+  const body = Buffer.from(JSON.stringify(payload), "utf-8").toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", getSessionSigningSecret())
+    .update(body)
+    .digest("base64url");
+  return `v2.${body}.${sig}`;
+}
+
+function verifySignedSessionToken(rawToken) {
+  if (typeof rawToken !== "string" || !rawToken.startsWith("v2.")) return null;
+  const parts = rawToken.split(".");
+  if (parts.length !== 3) return null;
+  const [, body, sig] = parts;
+  const expected = crypto
+    .createHmac("sha256", getSessionSigningSecret())
+    .update(body)
+    .digest("base64url");
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const data = JSON.parse(Buffer.from(body, "base64url").toString("utf-8"));
+    if (!data || typeof data.exp !== "number" || data.exp <= Date.now()) return null;
+    if (!data.email || !data.role || !ADMIN_ROLES.includes(data.role)) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 export function parseCookies(cookieHeader) {
   const map = {};
   if (!cookieHeader || typeof cookieHeader !== "string") return map;
@@ -287,28 +329,58 @@ export function createAuthMiddleware(db) {
         `)
         .get(tokenHash);
 
-      if (!row || row.revoked_at || !row.is_active) {
-        return { error: "Session expired or revoked. Please sign in again.", status: 401 };
+      // Primary path: authoritative DB session row found
+      if (row) {
+        if (row.revoked_at || !row.is_active) {
+          return { error: "Session expired or revoked. Please sign in again.", status: 401 };
+        }
+        if (new Date(row.expires_at).getTime() <= Date.now()) {
+          db.prepare("UPDATE admin_sessions SET revoked_at = ? WHERE id = ?").run(
+            new Date().toISOString(),
+            row.session_id
+          );
+          return { error: "Session expired. Please sign in again.", status: 401 };
+        }
+        return {
+          authType: "cookie",
+          sessionId: row.session_id,
+          csrfToken: row.csrf_token,
+          user: {
+            id: row.user_id,
+            email: row.email,
+            name: row.name,
+            role: row.role,
+            permissions: getPermissionsForRole(row.role),
+          },
+        };
       }
-      if (new Date(row.expires_at).getTime() <= Date.now()) {
-        db.prepare("UPDATE admin_sessions SET revoked_at = ? WHERE id = ?").run(
-          new Date().toISOString(),
-          row.session_id
-        );
-        return { error: "Session expired. Please sign in again.", status: 401 };
+
+      // Serverless cross-container fallback (Vercel): verify HMAC-signed v2 token + expiry
+      if (process.env.VERCEL) {
+        const claims = verifySignedSessionToken(rawToken);
+        if (claims) {
+          const userRow = db
+            .prepare("SELECT id, email, name, role, is_active FROM admin_users WHERE email = ?")
+            .get(claims.email);
+          if (userRow && !userRow.is_active) {
+            return { error: "This administrator account is disabled.", status: 403 };
+          }
+          return {
+            authType: "cookie",
+            sessionId: null,
+            csrfToken: claims.csrf,
+            user: {
+              id: userRow ? userRow.id : claims.uid,
+              email: userRow ? userRow.email : claims.email,
+              name: userRow ? userRow.name : claims.name,
+              role: userRow ? userRow.role : claims.role,
+              permissions: getPermissionsForRole(userRow ? userRow.role : claims.role),
+            },
+          };
+        }
       }
-      return {
-        authType: "cookie",
-        sessionId: row.session_id,
-        csrfToken: row.csrf_token,
-        user: {
-          id: row.user_id,
-          email: row.email,
-          name: row.name,
-          role: row.role,
-          permissions: getPermissionsForRole(row.role),
-        },
-      };
+
+      return { error: "Session expired or revoked. Please sign in again.", status: 401 };
     }
 
     // Backwards-compatible server-to-server x-admin-key (for CLI/automation; never exposed in browser)
@@ -379,11 +451,20 @@ export function createAuthMiddleware(db) {
 }
 
 export function createSessionForUser(db, user, req) {
-  const rawToken = crypto.randomBytes(32).toString("hex");
-  const tokenHash = sha256Hex(rawToken);
   const csrfToken = crypto.randomBytes(24).toString("hex");
   const nowIso = new Date().toISOString();
-  const expiresAt = new Date(Date.now() + SESSION_TTL_HOURS * 3600 * 1000).toISOString();
+  const expMs = Date.now() + SESSION_TTL_HOURS * 3600 * 1000;
+  const expiresAt = new Date(expMs).toISOString();
+  const rawToken = signSessionPayload({
+    uid: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    csrf: csrfToken,
+    jti: crypto.randomBytes(12).toString("hex"),
+    exp: expMs,
+  });
+  const tokenHash = sha256Hex(rawToken);
 
   db.prepare(`
     INSERT INTO admin_sessions (token_hash, csrf_token, user_id, ip_address, user_agent, expires_at, created_at)
