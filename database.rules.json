@@ -1,0 +1,16 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "live": {
+      "$eventSlug": {
+        ".read": true,
+        ".write": false
+      }
+    },
+    "adminSignals": {
+      ".read": "auth != null && (auth.token.role == 'SUPER_ADMIN' || auth.token.role == 'EVENT_MANAGER' || auth.token.role == 'BOOKING_MANAGER' || auth.token.role == 'FINANCE_MANAGER')",
+      ".write": false
+    }
+  }
+}

@@ -1,0 +1,529 @@
+rules_version = '2';
+
+// ===============================================================
+// Cloud Firestore Security Rules
+// Project: ascent-admin (ASCENT Eco Resorts & Conventions Events Platform)
+// ===============================================================
+//
+// IMPORTANT: Never store secret credentials (API keys, webhook secrets,
+// private keys, payment gateway secrets, or SMTP passwords) in Firestore.
+// Keep all secrets in server environment variables / Secret Manager.
+//
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: events
+// Document ID: {eventId} (event slug or auto-generated ID)
+// Public Read: ONLY when isPublished == true && isArchived == false
+// Admin Read/Write: SUPER_ADMIN, EVENT_MANAGER (custom claim: request.auth.token.role)
+// Fields:
+//   - slug: string (required, immutable, 1..120 chars)
+//   - name: string (required, 1..200 chars)
+//   - tagline: string (optional, 0..300 chars)
+//   - description: string (required, 0..5000 chars)
+//   - eventDate: timestamp | ISO-8601 string (required)
+//   - venue: string (required, 1..500 chars)
+//   - status: string (required, enum: UPCOMING, LIVE, SOLD_OUT, CLOSED, COMPLETED)
+//   - isPublished: bool (required)
+//   - isArchived: bool (required)
+//   - ticketPriceInr: int (optional, > 0, <= 1000000)
+//   - buyCount: int (optional, 1..100)
+//   - freeCount: int (optional, 0..50)
+//   - totalCapacity: int | null (optional, 0..1000000)
+//   - maxPerBooking: int (optional, 1..500)
+//   - bookingEnabled: bool (optional)
+//   - salesCloseAt: timestamp | ISO-8601 string | null (optional)
+//   - pendingExpiryMinutes: int (optional, 1..1440)
+//   - config: map (optional, max 20 keys)
+//   - updatedBy: string (optional, 1..254 chars)
+//   - createdAt: timestamp | ISO-8601 string (required, immutable)
+//   - updatedAt: timestamp | ISO-8601 string (required)
+//
+// Collection: eventContent
+// Document ID: {eventId}
+// Public Read: ONLY when isPublished == true (drafts NEVER readable publicly)
+// Admin Read/Write: SUPER_ADMIN, EVENT_MANAGER
+// Fields:
+//   - eventId: string (optional, immutable, 1..120 chars)
+//   - scope: string (optional, 1..120 chars)
+//   - title: string (optional, 1..200 chars)
+//   - isPublished: bool (required)
+//   - status: string (optional, enum: DRAFT, PUBLISHED, ARCHIVED)
+//   - orderedKeys: list (optional, max 50 items)
+//   - sections: map (required, max 50 keys)
+//   - version: int (optional, 1..1000000)
+//   - publishedAt: timestamp | ISO-8601 string | null (optional)
+//   - updatedBy: string (optional, 1..254 chars)
+//   - createdAt: timestamp | ISO-8601 string (required, immutable)
+//   - updatedAt: timestamp | ISO-8601 string (required)
+//
+// Collection: pricing
+// Document ID: {eventId}
+// Public Read: ONLY when status == 'ACTIVE'
+// Admin Read: SUPER_ADMIN, FINANCE_MANAGER, EVENT_MANAGER
+// Write/Publish: SUPER_ADMIN only
+// Fields:
+//   - eventId: string (optional, immutable, 1..120 chars)
+//   - slug: string (optional, 1..120 chars)
+//   - activeVersion: int (required, 1..1000000)
+//   - unitPricePaise: int (required, 1..100000000)
+//   - currency: string (required, 'INR')
+//   - status: string (required, enum: ACTIVE, SCHEDULED, DRAFT, DISABLED)
+//   - groupOfferEnabled: bool (required)
+//   - groupBuyCount: int (required, 1..100)
+//   - groupFreeCount: int (required, 0..50)
+//   - groupOfferDescription: string (optional, 0..500 chars)
+//   - foodOfferEnabled: bool (required)
+//   - foodDiscountPercent: int (required, 0..100)
+//   - foodOfferDescription: string (optional, 0..500 chars)
+//   - minPerBooking: int (required, 1..100)
+//   - maxPerBooking: int (required, 1..500, >= minPerBooking)
+//   - maxInventory: int | null (optional, 0..1000000)
+//   - salesOpenAt: timestamp | ISO-8601 string | null (optional)
+//   - salesCloseAt: timestamp | ISO-8601 string | null (optional)
+//   - effectiveAt: timestamp | ISO-8601 string (optional)
+//   - scheduledEffectiveAt: timestamp | ISO-8601 string | null (optional)
+//   - draft: map | null (optional, max 30 keys)
+//   - scheduled: map | null (optional, max 30 keys)
+//   - updatedBy: string (optional, 1..254 chars)
+//   - publishedAt: timestamp | ISO-8601 string | null (optional)
+//   - createdAt: timestamp | ISO-8601 string (required, immutable)
+//   - updatedAt: timestamp | ISO-8601 string (required)
+//
+// Collection: pricingHistory
+// Document ID: {versionId}
+// Public Read: DENIED
+// Read: SUPER_ADMIN, FINANCE_MANAGER, EVENT_MANAGER
+// Create: SUPER_ADMIN only (immutable append-only)
+// Update/Delete: DENIED
+// Fields:
+//   - eventId: string (required, 1..120 chars)
+//   - version: int (required, 1..1000000)
+//   - action: string (required, enum: INITIAL_SEED, PUBLISHED, SCHEDULED, ROLLBACK, DISABLED)
+//   - previousConfig: map | null (optional, max 35 keys)
+//   - newConfig: map (required, max 35 keys)
+//   - reason: string (required, 1..500 chars)
+//   - changedByUid: string (optional, 1..128 chars)
+//   - changedByEmail: string (required, valid email, <= 254 chars)
+//   - effectiveAt: timestamp | ISO-8601 string (required)
+//   - publishedAt: timestamp | ISO-8601 string (required)
+//
+// Collection: bookings
+// Document ID: {bookingId}
+// Public Read/Write: DENIED
+// Read: SUPER_ADMIN, EVENT_MANAGER, BOOKING_MANAGER, FINANCE_MANAGER
+// Create/Update/Delete: DENIED from client SDK (Admin SDK / backend only)
+//
+// Collection: receipts
+// Document ID: {receiptId}
+// Public Read/Write: DENIED
+// Read: SUPER_ADMIN, BOOKING_MANAGER, FINANCE_MANAGER
+// Create/Update/Delete: DENIED from client SDK (immutable backend-issued records)
+//
+// Collection: settings
+// Document ID: {configurationId}
+// Public Read/Write: DENIED
+// Read/Write: SUPER_ADMIN only (non-secret operational config only)
+// Fields:
+//   - key: string (required, 1..120 chars)
+//   - category: string (optional, 1..80 chars)
+//   - description: string (optional, 0..500 chars)
+//   - values: map (required, max 40 keys)
+//   - updatedBy: string (optional, 1..254 chars)
+//   - createdAt: timestamp | ISO-8601 string (required, immutable)
+//   - updatedAt: timestamp | ISO-8601 string (required)
+//
+// Collection: admins
+// Document ID: {uid}
+// Read: Owner (uid == request.auth.uid) OR SUPER_ADMIN
+// Create/Update/Delete: DENIED from client SDK (backend provisioning only)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Fail-Closed Authentication & RBAC Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == resource.data.uid;
+    }
+
+    // Derives authority strictly from trusted Firebase Auth custom claims.
+    // Fails closed if token, role claim, or role type is missing/invalid.
+    function hasRole(allowedRoles) {
+      return isAuthenticated() &&
+             ('role' in request.auth.token) &&
+             request.auth.token.role is string &&
+             request.auth.token.role in allowedRoles;
+    }
+
+    function isSuperAdmin() {
+      return hasRole(['SUPER_ADMIN']);
+    }
+
+    function isEventAdmin() {
+      return hasRole(['SUPER_ADMIN', 'EVENT_MANAGER']);
+    }
+
+    function isPricingReader() {
+      return hasRole(['SUPER_ADMIN', 'FINANCE_MANAGER', 'EVENT_MANAGER']);
+    }
+
+    function isBookingReader() {
+      return hasRole(['SUPER_ADMIN', 'EVENT_MANAGER', 'BOOKING_MANAGER', 'FINANCE_MANAGER']);
+    }
+
+    function isReceiptReader() {
+      return hasRole(['SUPER_ADMIN', 'BOOKING_MANAGER', 'FINANCE_MANAGER']);
+    }
+
+    // ===============================================================
+    // Schema & Type Validation Helper Functions
+    // ===============================================================
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalBoundedString(data, field, minLen, maxLen) {
+      return !(field in data) || isBoundedString(data[field], minLen, maxLen);
+    }
+
+    function isOptionalIntRange(data, field, minVal, maxVal) {
+      return !(field in data) ||
+             (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isOptionalNullableIntRange(data, field, minVal, maxVal) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isOptionalBoundedMap(data, field, maxKeys) {
+      return !(field in data) || (data[field] is map && data[field].size() <= maxKeys);
+    }
+
+    function isOptionalNullableBoundedMap(data, field, maxKeys) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is map && data[field].size() <= maxKeys);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() <= 254 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Prefer Firestore timestamp; allow ISO-8601 string format for API interoperability.
+    // Note: regex checks format only, not logical calendar validity.
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+             dateStr.size() >= 10 &&
+             dateStr.size() <= 40 &&
+             dateStr.matches("^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})?)?$");
+    }
+
+    function isValidDateValue(val) {
+      return val is timestamp || isValidDateString(val);
+    }
+
+    function isOptionalNullableDateValue(data, field) {
+      return !(field in data) || data[field] == null || isValidDateValue(data[field]);
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidEvent(data) {
+      let allowedFields = [
+        'slug', 'name', 'tagline', 'description', 'eventDate', 'venue',
+        'status', 'isPublished', 'isArchived',
+        'ticketPriceInr', 'buyCount', 'freeCount', 'totalCapacity',
+        'maxPerBooking', 'bookingEnabled', 'salesCloseAt',
+        'pendingExpiryMinutes', 'config', 'updatedBy',
+        'createdAt', 'updatedAt'
+      ];
+      let requiredFields = [
+        'slug', 'name', 'description', 'eventDate', 'venue',
+        'status', 'isPublished', 'isArchived', 'createdAt', 'updatedAt'
+      ];
+      let validStatuses = ['UPCOMING', 'LIVE', 'SOLD_OUT', 'CLOSED', 'COMPLETED'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(requiredFields) &&
+             isBoundedString(data.slug, 1, 120) &&
+             isBoundedString(data.name, 1, 200) &&
+             isOptionalBoundedString(data, 'tagline', 0, 300) &&
+             isBoundedString(data.description, 0, 5000) &&
+             isValidDateValue(data.eventDate) &&
+             isBoundedString(data.venue, 1, 500) &&
+             data.status is string && data.status in validStatuses &&
+             data.isPublished is bool &&
+             data.isArchived is bool &&
+             isOptionalIntRange(data, 'ticketPriceInr', 1, 1000000) &&
+             isOptionalIntRange(data, 'buyCount', 1, 100) &&
+             isOptionalIntRange(data, 'freeCount', 0, 50) &&
+             isOptionalNullableIntRange(data, 'totalCapacity', 0, 1000000) &&
+             isOptionalIntRange(data, 'maxPerBooking', 1, 500) &&
+             isOptionalBool(data, 'bookingEnabled') &&
+             isOptionalNullableDateValue(data, 'salesCloseAt') &&
+             isOptionalIntRange(data, 'pendingExpiryMinutes', 1, 1440) &&
+             isOptionalBoundedMap(data, 'config', 20) &&
+             isOptionalBoundedString(data, 'updatedBy', 1, 254) &&
+             isValidDateValue(data.createdAt) &&
+             isValidDateValue(data.updatedAt);
+    }
+
+    function isValidEventContent(data) {
+      let allowedFields = [
+        'eventId', 'scope', 'title', 'isPublished', 'status',
+        'orderedKeys', 'sections', 'version', 'publishedAt',
+        'updatedBy', 'createdAt', 'updatedAt'
+      ];
+      let requiredFields = [
+        'isPublished', 'sections', 'createdAt', 'updatedAt'
+      ];
+      let validStatuses = ['DRAFT', 'PUBLISHED', 'ARCHIVED'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(requiredFields) &&
+             isOptionalBoundedString(data, 'eventId', 1, 120) &&
+             isOptionalBoundedString(data, 'scope', 1, 120) &&
+             isOptionalBoundedString(data, 'title', 1, 200) &&
+             data.isPublished is bool &&
+             (!( 'status' in data) || (data.status is string && data.status in validStatuses)) &&
+             (!('orderedKeys' in data) || (data.orderedKeys is list && data.orderedKeys.size() <= 50)) &&
+             data.sections is map && data.sections.size() <= 50 &&
+             isOptionalIntRange(data, 'version', 1, 1000000) &&
+             isOptionalNullableDateValue(data, 'publishedAt') &&
+             isOptionalBoundedString(data, 'updatedBy', 1, 254) &&
+             isValidDateValue(data.createdAt) &&
+             isValidDateValue(data.updatedAt);
+    }
+
+    function isValidPricing(data) {
+      let allowedFields = [
+        'eventId', 'slug', 'activeVersion', 'unitPricePaise', 'currency',
+        'status', 'groupOfferEnabled', 'groupBuyCount', 'groupFreeCount',
+        'groupOfferDescription', 'foodOfferEnabled', 'foodDiscountPercent',
+        'foodOfferDescription', 'minPerBooking', 'maxPerBooking',
+        'maxInventory', 'salesOpenAt', 'salesCloseAt', 'effectiveAt',
+        'scheduledEffectiveAt', 'draft', 'scheduled', 'updatedBy',
+        'publishedAt', 'createdAt', 'updatedAt'
+      ];
+      let requiredFields = [
+        'activeVersion', 'unitPricePaise', 'currency', 'status',
+        'groupOfferEnabled', 'groupBuyCount', 'groupFreeCount',
+        'foodOfferEnabled', 'foodDiscountPercent',
+        'minPerBooking', 'maxPerBooking', 'createdAt', 'updatedAt'
+      ];
+      let validStatuses = ['ACTIVE', 'SCHEDULED', 'DRAFT', 'DISABLED'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(requiredFields) &&
+             isOptionalBoundedString(data, 'eventId', 1, 120) &&
+             isOptionalBoundedString(data, 'slug', 1, 120) &&
+             data.activeVersion is int && data.activeVersion >= 1 && data.activeVersion <= 1000000 &&
+             data.unitPricePaise is int && data.unitPricePaise >= 1 && data.unitPricePaise <= 100000000 &&
+             data.currency is string && data.currency == 'INR' &&
+             data.status is string && data.status in validStatuses &&
+             data.groupOfferEnabled is bool &&
+             data.groupBuyCount is int && data.groupBuyCount >= 1 && data.groupBuyCount <= 100 &&
+             data.groupFreeCount is int && data.groupFreeCount >= 0 && data.groupFreeCount <= 50 &&
+             isOptionalBoundedString(data, 'groupOfferDescription', 0, 500) &&
+             data.foodOfferEnabled is bool &&
+             data.foodDiscountPercent is int && data.foodDiscountPercent >= 0 && data.foodDiscountPercent <= 100 &&
+             isOptionalBoundedString(data, 'foodOfferDescription', 0, 500) &&
+             data.minPerBooking is int && data.minPerBooking >= 1 && data.minPerBooking <= 100 &&
+             data.maxPerBooking is int && data.maxPerBooking >= data.minPerBooking && data.maxPerBooking <= 500 &&
+             isOptionalNullableIntRange(data, 'maxInventory', 0, 1000000) &&
+             isOptionalNullableDateValue(data, 'salesOpenAt') &&
+             isOptionalNullableDateValue(data, 'salesCloseAt') &&
+             isOptionalNullableDateValue(data, 'effectiveAt') &&
+             isOptionalNullableDateValue(data, 'scheduledEffectiveAt') &&
+             isOptionalNullableBoundedMap(data, 'draft', 30) &&
+             isOptionalNullableBoundedMap(data, 'scheduled', 30) &&
+             isOptionalBoundedString(data, 'updatedBy', 1, 254) &&
+             isOptionalNullableDateValue(data, 'publishedAt') &&
+             isValidDateValue(data.createdAt) &&
+             isValidDateValue(data.updatedAt);
+    }
+
+    function isValidPricingHistory(data) {
+      let allowedFields = [
+        'eventId', 'version', 'action', 'previousConfig', 'newConfig',
+        'reason', 'changedByUid', 'changedByEmail', 'effectiveAt', 'publishedAt'
+      ];
+      let requiredFields = [
+        'eventId', 'version', 'action', 'newConfig',
+        'reason', 'changedByEmail', 'effectiveAt', 'publishedAt'
+      ];
+      let validActions = ['INITIAL_SEED', 'PUBLISHED', 'SCHEDULED', 'ROLLBACK', 'DISABLED'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(requiredFields) &&
+             isBoundedString(data.eventId, 1, 120) &&
+             data.version is int && data.version >= 1 && data.version <= 1000000 &&
+             data.action is string && data.action in validActions &&
+             isOptionalNullableBoundedMap(data, 'previousConfig', 35) &&
+             data.newConfig is map && data.newConfig.size() <= 35 &&
+             isBoundedString(data.reason, 1, 500) &&
+             isOptionalBoundedString(data, 'changedByUid', 1, 128) &&
+             isValidEmail(data.changedByEmail) &&
+             isValidDateValue(data.effectiveAt) &&
+             isValidDateValue(data.publishedAt);
+    }
+
+    function isValidSetting(data) {
+      let allowedFields = [
+        'key', 'category', 'description', 'values',
+        'updatedBy', 'createdAt', 'updatedAt'
+      ];
+      let requiredFields = [
+        'key', 'values', 'createdAt', 'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(requiredFields) &&
+             isBoundedString(data.key, 1, 120) &&
+             isOptionalBoundedString(data, 'category', 1, 80) &&
+             isOptionalBoundedString(data, 'description', 0, 500) &&
+             data.values is map && data.values.size() <= 40 &&
+             isOptionalBoundedString(data, 'updatedBy', 1, 254) &&
+             isValidDateValue(data.createdAt) &&
+             isValidDateValue(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. Events: public read ONLY when published and not archived.
+    //    Write only by SUPER_ADMIN or EVENT_MANAGER.
+    match /events/{eventId} {
+      allow read: if (resource.data.isPublished == true &&
+                      resource.data.isArchived == false) ||
+                     isEventAdmin();
+      allow create: if isEventAdmin() &&
+                       isValidEvent(request.resource.data);
+      allow update: if isEventAdmin() &&
+                       isValidEvent(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['slug', 'createdAt']);
+      allow delete: if isEventAdmin();
+    }
+
+    // 2. Event Content (CMS): public read ONLY when published.
+    //    Draft content is NEVER readable publicly.
+    //    Write only by SUPER_ADMIN or EVENT_MANAGER.
+    match /eventContent/{eventId} {
+      allow read: if resource.data.isPublished == true || isEventAdmin();
+      allow create: if isEventAdmin() &&
+                       isValidEventContent(request.resource.data);
+      allow update: if isEventAdmin() &&
+                       isValidEventContent(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['eventId', 'createdAt']);
+      allow delete: if isEventAdmin();
+    }
+
+    // 3. Pricing: public read ONLY when status == 'ACTIVE'.
+    //    Authorized staff can read non-active pricing.
+    //    Write/publish ONLY by SUPER_ADMIN.
+    match /pricing/{eventId} {
+      allow read: if resource.data.status == 'ACTIVE' || isPricingReader();
+      allow create: if isSuperAdmin() &&
+                       isValidPricing(request.resource.data);
+      allow update: if isSuperAdmin() &&
+                       isValidPricing(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['eventId', 'createdAt']);
+      allow delete: if isSuperAdmin();
+    }
+
+    // 4. Pricing History: NO public read.
+    //    Read only by SUPER_ADMIN, FINANCE_MANAGER, EVENT_MANAGER.
+    //    Immutable append-only: create only by SUPER_ADMIN; update/delete denied.
+    match /pricingHistory/{versionId} {
+      allow read: if isPricingReader();
+      allow create: if isSuperAdmin() &&
+                       isValidPricingHistory(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // 5. Bookings: NO public read or write.
+    //    Read only by SUPER_ADMIN, EVENT_MANAGER, BOOKING_MANAGER, FINANCE_MANAGER.
+    //    All client writes denied (authoritative backend / Admin SDK only).
+    match /bookings/{bookingId} {
+      allow read: if isBookingReader();
+      allow create, update, delete: if false;
+    }
+
+    // 6. Receipts: NO public read or write.
+    //    Read only by SUPER_ADMIN, BOOKING_MANAGER, FINANCE_MANAGER.
+    //    All client writes denied (immutable backend-issued financial records).
+    match /receipts/{receiptId} {
+      allow read: if isReceiptReader();
+      allow create, update, delete: if false;
+    }
+
+    // 7. Settings: NO public read.
+    //    Read/write only by SUPER_ADMIN (never store secret credentials here).
+    match /settings/{configurationId} {
+      allow read: if isSuperAdmin();
+      allow create: if isSuperAdmin() &&
+                       isValidSetting(request.resource.data);
+      allow update: if isSuperAdmin() &&
+                       isValidSetting(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isSuperAdmin();
+    }
+
+    // 8. Admins: NO self-role assignment.
+    //    Read own document or SUPER_ADMIN.
+    //    All client writes denied (backend provisioning only).
+    match /admins/{uid} {
+      allow read: if isOwner(uid) || isSuperAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 9. Default deny all other paths.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

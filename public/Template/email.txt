@@ -1,0 +1,225 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Event Enquiry</title>
+
+    <style>
+        body{
+            margin:0;
+            padding:30px 0;
+            background:#f5f7fa;
+            font-family:Arial,Helvetica,sans-serif;
+            color:#333;
+        }
+
+        .container{
+            width:100%;
+            max-width:650px;
+            margin:auto;
+            background:#ffffff;
+            border-radius:12px;
+            overflow:hidden;
+            border:1px solid #e5e7eb;
+        }
+
+        .header{
+            background:linear-gradient(135deg,#0f766e,#115e59);
+            color:#fff;
+            text-align:center;
+            padding:35px 20px;
+        }
+
+        .header img{
+            width:90px;
+            margin-bottom:15px;
+        }
+
+        .header h1{
+            margin:0;
+            font-size:28px;
+            font-weight:700;
+        }
+
+        .header p{
+            margin-top:8px;
+            font-size:14px;
+            opacity:.9;
+        }
+
+        .content{
+            padding:35px;
+        }
+
+        .title{
+            font-size:22px;
+            color:#115e59;
+            margin-bottom:25px;
+            font-weight:bold;
+        }
+
+        table{
+            width:100%;
+            border-collapse:collapse;
+        }
+
+        td{
+            padding:14px 0;
+            border-bottom:1px solid #ececec;
+            vertical-align:top;
+        }
+
+        .label{
+            width:180px;
+            font-weight:700;
+            color:#374151;
+        }
+
+        .value{
+            color:#111827;
+        }
+
+        .message{
+            margin-top:25px;
+        }
+
+        .message h3{
+            margin-bottom:12px;
+            color:#115e59;
+        }
+
+        .message-box{
+            background:#f8fafc;
+            border-left:5px solid #0f766e;
+            padding:18px;
+            border-radius:8px;
+            white-space:pre-line;
+            line-height:1.7;
+        }
+
+        .footer{
+            background:#f3f4f6;
+            text-align:center;
+            padding:22px;
+            font-size:13px;
+            color:#6b7280;
+        }
+
+        .footer a{
+            color:#0f766e;
+            text-decoration:none;
+            font-weight:600;
+        }
+
+        @media only screen and (max-width:600px){
+
+            .content{
+                padding:20px;
+            }
+
+            td{
+                display:block;
+                width:100%;
+            }
+
+            .label{
+                font-weight:bold;
+                padding-bottom:5px;
+            }
+        }
+
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+
+        <img src="https://ascentecoresorts.in/guddantidevilogo.jpeg">
+
+        <h1>Ascent Eco Resorts</h1>
+
+        <p>Luxury Stays • Destination Weddings • Corporate Events</p>
+
+    </div>
+
+    <div class="content">
+
+        <div class="title">
+            <h2>Customer Enquiry</h2>
+        </div>
+
+        <table>
+
+            <tr>
+                <td class="label">👤 Name</td>
+                <td class="value">{{name}}</td>
+            </tr>
+
+            <tr>
+                <td class="label">📧 Email</td>
+                <td class="value">{{email}}</td>
+            </tr>
+
+            <tr>
+                <td class="label">📱 Phone</td>
+                <td class="value">{{phone}}</td>
+            </tr>
+
+            <tr>
+                <td class="label">🎉 Event Type</td>
+                <td class="value">{{eventType}}</td>
+            </tr>
+
+            <tr>
+                <td class="label">📅 Preferred Date</td>
+                <td class="value">{{preferredDate}}</td>
+            </tr>
+
+            <tr>
+                <td class="label">👥 Guests</td>
+                <td class="value">{{guests}}</td>
+            </tr>
+
+        </table>
+
+        <div class="message">
+
+            <h3>📝 Customer Message</h3>
+
+            <div class="message-box">
+
+{{message}}
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="footer">
+
+        <strong>Ascent Eco Resorts & Conventions</strong><br><br>
+
+        This enquiry was submitted from the website enquiry form.<br>
+
+        Please contact the customer within 24 hours.
+
+        <br><br>
+
+        © 2026 Ascent Eco Resorts. All Rights Reserved.
+
+    </div>
+
+</div>
+
+</body>
+
+</html>
+
+

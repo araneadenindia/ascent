@@ -1,0 +1,10 @@
+{
+    "apps" : [
+      {
+        "name"      : "ascent",
+        "script"    : "npx",
+        "interpreter": "none",
+        "args": "serve -s public_html -p 20260"
+      }
+    ]
+  }

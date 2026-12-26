@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 280" fill="none" stroke="#E3C474" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Ascent Eco Resorts emblem">
+  <!-- Outer Heritage Arch Frame -->
+  <path class="draw-arch" d="M32 238 V112 C32 70 68 38 120 18 C172 38 208 70 208 112 V238 Z" />
+  <!-- Inner Arch Accent -->
+  <path class="draw-arch-inner" d="M44 226 V114 C44 78 76 50 120 32 C164 50 196 78 196 114 V226" stroke-width="1.2" opacity="0.5" />
+  <!-- Central Banyan / Botanical Tree Trunk & Branches -->
+  <path class="draw-tree" d="M104 196 C110 174 112 150 112 126 C100 116 90 108 82 102 M112 130 C114 114 118 102 122 92 M112 134 C124 122 136 114 146 108 M124 196 C118 174 116 150 116 128" />
+  <!-- Tree Canopy Crown -->
+  <path class="draw-canopy" d="M74 118 C62 114 58 98 68 88 C66 74 80 62 94 66 C102 52 126 50 136 62 C152 56 168 68 166 84 C178 90 178 108 164 116 C158 126 142 126 134 120" />
+  <!-- Left Bamboo Stalks & Leaves -->
+  <path class="draw-bamboo" d="M68 196 V128 M68 170 L56 162 M68 152 L54 142 M68 144 L80 134 M80 194 V142 M80 164 L90 156" stroke-width="1.8" />
+  <!-- Right Domed Mandap Pavilion -->
+  <path class="draw-pavilion" d="M142 196 V158 H182 V196 M138 158 H186 M146 158 C146 142 156 132 162 126 C168 132 178 142 178 158 M162 126 V118 M152 196 V174 C152 167 157 163 162 160 C167 163 172 167 172 174 V196" stroke-width="1.8" />
+  <!-- Flowing Godavari River Waves -->
+  <path class="draw-river" d="M42 204 C74 192 104 194 134 204 C158 212 180 210 198 200" />
+  <path class="draw-river" d="M54 220 C84 210 112 212 142 220 C162 225 178 223 192 216" stroke-width="1.6" />
+</svg>

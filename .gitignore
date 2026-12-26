@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+server/.env
+server/.env.*
+!server/.env.example
+server/data/*.sqlite
+server/data/*.sqlite-*
+server/data/*.db
+*.csv
+*.zip
+.vercel
+.DS_Store

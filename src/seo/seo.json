@@ -1,0 +1,120 @@
+{
+  "defaults": {
+    "siteName": "ASCENT ECORESORTS & CONVENTIONS",
+    "titleTemplate": "%a | ASCENT ECORESORTS & CONVENTIONS",
+    "description": "Rajahmundry's premier destination wedding and events resort offering luxury rooms, grand convention halls, poolside celebrations, lush gardens, and unforgettable experiences in nature.",
+    "keywords": "Ascent Ecoresorts, Rajahmundry resort, destination wedding Rajahmundry, luxury wedding venue Andhra Pradesh, convention center Rajahmundry, eco resort Godavari"
+  },
+
+  "home": {
+    "title": "Rajahmundry's Premier Destination Wedding & Events Resort",
+    "description": "Celebrate life's biggest moments at ASCENT ECORESORTS & CONVENTIONS. Luxury rooms, grand halls, poolside venues, gardens and complete wedding experiences—all just 15 km from Rajahmundry.",
+    "keywords": "destination wedding Rajahmundry, wedding resort Andhra Pradesh, Ascent Ecoresorts, luxury resort Rajahmundry, wedding venue Godavari, event resort",
+    "path": "/"
+  },
+
+  "about": {
+    "title": "About Us",
+    "description": "Discover Rajahmundry's first destination-style wedding and events resort, blending luxury hospitality, nature-inspired architecture, premium venues and world-class experiences.",
+    "keywords": "about Ascent Ecoresorts, luxury eco resort Rajahmundry, destination wedding resort Andhra Pradesh, premium hospitality",
+    "path": "/about"
+  },
+
+  "tourism": {
+    "title": "Tourist Attractions Near Rajahmundry",
+    "description": "Explore the Godavari River Front, Papi Hills, boat rides, historic temples and Rajahmundry Old City — all within easy reach of ASCENT ECORESORTS & CONVENTIONS.",
+    "keywords": "Rajahmundry tourist attractions, Godavari River Front, Papi Hills, Kotilingala Ghat, Godavari boat rides, Ascent Ecoresorts",
+    "path": "/tourism"
+  },
+
+  "weddings": {
+    "title": "Destination Wedding Packages",
+    "description": "Host Mehendi, Haldi, Sangeet, Reception and Wedding ceremonies in grand halls, garden venues and poolside decks with luxurious accommodations and complete hospitality.",
+    "keywords": "destination wedding packages Rajahmundry, luxury wedding venue, poolside sangeet, garden mehendi, wedding hall Andhra Pradesh, all inclusive wedding",
+    "path": "/weddings"
+  },
+
+  "events": {
+    "title": "Events & Celebrations",
+    "description": "Discover upcoming signature celebrations and ticketed events at ASCENT Eco Resorts & Conventions in Rajahmundry, including ASCENT NEW YEAR EVE 2027.",
+    "keywords": "Ascent events Rajahmundry, Ascent New Year Eve 2027, New Year party Rajahmundry, eco resort events Andhra Pradesh",
+    "path": "/events"
+  },
+
+  "newYearEve2027": {
+    "title": "ASCENT NEW YEAR EVE 2027 — Celebrate. Dance. Welcome 2027!",
+    "description": "Join ASCENT NEW YEAR EVE 2027 on 31 December 2026 at ASCENT Eco Resort, Rajahmundry. Live DJ, Rain Dance, Midnight Countdown, Fireworks & 50% OFF Food & Beverages. Entry pass ₹999, Buy 5 Get 1 Free.",
+    "keywords": "ASCENT New Year Eve 2027, New Year party Rajahmundry 2027, 31 December 2026 Rajahmundry event, Ascent Eco Resort New Year tickets",
+    "path": "/events/new-year-eve-2027"
+  },
+
+  "eventConfirmation": {
+    "title": "Booking Confirmation — ASCENT NEW YEAR EVE 2027",
+    "description": "Verify and download your confirmed booking pass for ASCENT NEW YEAR EVE 2027 at ASCENT Eco Resorts & Conventions, Rajahmundry.",
+    "keywords": "Ascent event booking confirmation, Ascent New Year Eve 2027 tickets",
+    "path": "/events/new-year-eve-2027/confirmation"
+  },
+
+  "adminEvents": {
+    "title": "Event Booking Management — ASCENT",
+    "description": "Authorized staff portal for managing ASCENT event bookings and ticket inventory.",
+    "keywords": "Ascent admin",
+    "path": "/admin/events"
+  },
+
+  "venues": {
+    "title": "Wedding & Event Venues",
+    "description": "Explore our grand function hall, mini hall, poolside deck, outdoor gardens, amphitheatre and buffet areas designed for celebrations of every scale.",
+    "keywords": "grand function hall Rajahmundry, poolside venue, outdoor garden wedding, mini hall, amphitheatre, banquet venue",
+    "path": "/venues"
+  },
+
+  "rooms": {
+    "title": "Luxury Rooms & Accommodation",
+    "description": "Relax in ultra-luxury centrally air-conditioned rooms with nature or pool views, balconies and premium hotel amenities for a comfortable stay.",
+    "keywords": "luxury rooms Rajahmundry, resort accommodation, pool view rooms, nature view rooms, premium stay Andhra Pradesh",
+    "path": "/rooms"
+  },
+
+  "amenities": {
+    "title": "Amenities & Facilities",
+    "description": "Enjoy luxury rooms, swimming pool, party deck, poolside restaurant, landscaped gardens, buffet zone, premium hospitality and spacious event venues.",
+    "keywords": "resort amenities Rajahmundry, swimming pool, poolside restaurant, landscaped gardens, buffet zone, luxury facilities",
+    "path": "/amenities"
+  },
+
+  "gallery": {
+    "title": "Gallery",
+    "description": "Browse stunning images of destination weddings, luxury rooms, gardens, poolside celebrations, banquet halls and unforgettable moments at ASCENT.",
+    "keywords": "Ascent gallery, wedding gallery Rajahmundry, resort photos, destination wedding pictures, luxury venue",
+    "path": "/gallery"
+  },
+
+  "packages": {
+    "title": "Wedding & Celebration Packages",
+    "description": "Choose from destination wedding packages, combo packages, garden Mehendi, poolside Sangeet, ultra-luxury weddings and customized celebration experiences.",
+    "keywords": "destination wedding packages, wedding packages Rajahmundry, luxury wedding package, celebration packages Andhra Pradesh",
+    "path": "/packages"
+  },
+
+  "testimonials": {
+    "title": "Guest Testimonials",
+    "description": "See what couples, families and event organizers say about celebrating their special moments at ASCENT ECORESORTS & CONVENTIONS.",
+    "keywords": "Ascent reviews, wedding testimonials Rajahmundry, guest reviews, resort reviews",
+    "path": "/testimonials"
+  },
+
+  "faq": {
+    "title": "Frequently Asked Questions",
+    "description": "Find answers about bookings, wedding packages, accommodation, event capacity, catering and planning your celebration at ASCENT.",
+    "keywords": "Ascent FAQ, wedding booking Rajahmundry, event venue questions, resort booking",
+    "path": "/faq"
+  },
+
+  "contact": {
+    "title": "Contact & Enquiries",
+    "description": "Book your destination wedding, corporate event or luxury stay. Contact ASCENT ECORESORTS & CONVENTIONS today for personalized assistance.",
+    "keywords": "contact Ascent Ecoresorts, wedding enquiry Rajahmundry, book resort Andhra Pradesh, convention booking",
+    "path": "/contact"
+  }
+}

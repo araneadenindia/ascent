@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1,
+    "youtubeId": "wIQoviLwFd4",
+    "title": "Wedding Highlights",
+    "category": "Weddings"
+  },
+  {
+    "id": 2,
+    "youtubeId": "B_Y-M3onrTs",
+    "title": "Resort Tour",
+    "category": "Resort"
+  },
+  {
+    "id": 3,
+    "youtubeId": "hZ2FGD8xI3I",
+    "title": "Wedding Highlights",
+    "category": "Weddings"
+  },
+  {
+    "id": 4,
+    "youtubeId": "r7D4g-tFKeE",
+    "title": "Resort Tour",
+    "category": "Resort"
+  },
+  {
+    "id": 5,
+    "youtubeId": "ztai2kNLLgc",
+    "title": "Wedding Highlights",
+    "category": "Weddings"
+  },
+  {
+    "id": 6,
+    "youtubeId": "JLK0IPlQb-A",
+    "title": "Resort Tour",
+    "category": "Resort"
+  },
+  {
+    "id": 7,
+    "youtubeId": "svpMRscZiW0",
+    "title": "Resort Tour",
+    "category": "Resort"
+  }
+]
