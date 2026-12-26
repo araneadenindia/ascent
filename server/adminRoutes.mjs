@@ -41,6 +41,11 @@ import {
 } from "./cashfree.mjs";
 import { generateReceiptPdfBuffer, generateRefundPdfBuffer } from "./pdf.mjs";
 import {
+  isSmtpConfigured,
+  sendAdminPasswordResetEmail,
+  sendBookingConfirmationEmail,
+} from "./mailer.mjs";
+import {
   buildReportData,
   resolveIstDateRange,
   serializeReportCsv,
@@ -211,7 +216,7 @@ export function registerAdminRoutes(app, db, auth, { formatEventPublic }) {
     return res.json({ ok: true });
   });
 
-  app.post("/api/admin/auth/forgot-password", (req, res) => {
+  app.post("/api/admin/auth/forgot-password", async (req, res) => {
     const ip = getClientIp(req);
     const limit = resetRateLimit(ip);
     if (!limit.allowed) {
@@ -222,7 +227,7 @@ export function registerAdminRoutes(app, db, auth, { formatEventPublic }) {
       return res.status(400).json({ error: "Please provide a valid email address." });
     }
     const user = db.prepare("SELECT id, email, role FROM admin_users WHERE email = ? AND is_active = 1").get(email);
-    const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+    const smtpConfigured = isSmtpConfigured();
     if (user) {
       const rawToken = crypto.randomBytes(24).toString("hex");
       const tokenHash = sha256Hex(rawToken);
@@ -231,6 +236,10 @@ export function registerAdminRoutes(app, db, auth, { formatEventPublic }) {
         INSERT INTO password_reset_tokens (user_id, token_hash, expires_at, created_at)
         VALUES (?, ?, ?, ?)
       `).run(user.id, tokenHash, expiresAt, new Date().toISOString());
+
+      if (smtpConfigured) {
+        await sendAdminPasswordResetEmail({ email: user.email, resetToken: rawToken });
+      }
 
       recordAuditLog(db, {
         actorId: user.id,
@@ -1100,7 +1109,7 @@ export function registerAdminRoutes(app, db, auth, { formatEventPublic }) {
   app.post(
     "/api/admin/bookings/:bookingRef/resend-confirmation",
     requireAdmin("bookings:resend"),
-    (req, res) => {
+    async (req, res) => {
       const booking = db
         .prepare("SELECT * FROM event_bookings WHERE booking_ref = ?")
         .get(req.params.bookingRef);
@@ -1111,8 +1120,15 @@ export function registerAdminRoutes(app, db, auth, { formatEventPublic }) {
         });
       }
 
-      const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
-      const nextStatus = smtpConfigured ? "resent_queued" : "smtp_not_configured";
+      const smtpConfigured = isSmtpConfigured();
+      let mailResult = { sent: false, status: "smtp_not_configured" };
+      if (smtpConfigured) {
+        const receipt = db
+          .prepare("SELECT * FROM receipts WHERE booking_id = ? AND status = 'ISSUED' ORDER BY id DESC LIMIT 1")
+          .get(booking.id);
+        mailResult = await sendBookingConfirmationEmail({ booking, receipt });
+      }
+      const nextStatus = mailResult.sent ? "resent_sent" : mailResult.status;
       const nowIso = new Date().toISOString();
 
       db.prepare("UPDATE event_bookings SET notification_status = ?, updated_at = ? WHERE id = ?").run(
@@ -1126,9 +1142,11 @@ export function registerAdminRoutes(app, db, auth, { formatEventPublic }) {
         eventType: "EMAIL_NOTIFICATION_TRIGGERED",
         actorType: "ADMIN",
         actorLabel: req.admin.email,
-        summary: smtpConfigured
-          ? `Confirmation email queued to ${booking.email}`
-          : `Resend requested for ${booking.email} (SMTP not configured on server)`,
+        summary: mailResult.sent
+          ? `Confirmation email & PDF receipt sent to ${booking.email}`
+          : smtpConfigured
+          ? `Email delivery failed for ${booking.email}: ${mailResult.error || "SMTP error"}`
+          : `Resend requested for ${booking.email} (SMTP password not configured yet)`,
         createdAt: nowIso,
       });
 
@@ -1147,10 +1165,13 @@ export function registerAdminRoutes(app, db, auth, { formatEventPublic }) {
       return res.json({
         ok: true,
         smtpConfigured,
+        sent: mailResult.sent,
         notificationStatus: nextStatus,
-        message: smtpConfigured
-          ? `Confirmation email queued for ${booking.email}.`
-          : `SMTP email server is not configured. Download and share the official PDF receipt directly with ${booking.email}.`,
+        message: mailResult.sent
+          ? `Confirmation email and PDF receipt sent to ${booking.email}.`
+          : smtpConfigured
+          ? `Email send failed: ${mailResult.error || "Check Gmail App Password in SMTP_PASS."}`
+          : "SMTP password (Google App Password) is not configured yet. Add SMTP_PASS to server/.env and Vercel env vars.",
       });
     }
   );

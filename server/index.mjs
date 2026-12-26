@@ -33,6 +33,7 @@ import {
 } from "./cashfree.mjs";
 import { createAuthMiddleware, recordAuditLog } from "./auth.mjs";
 import { registerAdminRoutes } from "./adminRoutes.mjs";
+import { isSmtpConfigured, sendBookingConfirmationEmail } from "./mailer.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -566,6 +567,19 @@ export function createApp({ dbPath } = {}) {
               issuedBy: "SYSTEM",
             });
             receiptNumber = receipt.receipt_number;
+            if (isSmtpConfigured()) {
+              sendBookingConfirmationEmail({
+                booking: { ...booking, amount_paid_paise: paidPaise },
+                receipt,
+              })
+                .then((mailRes) => {
+                  db.prepare("UPDATE event_bookings SET notification_status = ? WHERE id = ?").run(
+                    mailRes.status,
+                    booking.id
+                  );
+                })
+                .catch(() => {});
+            }
           }
 
           db.exec("COMMIT");
