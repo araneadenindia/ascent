@@ -1,5 +1,11 @@
 {
+  "functions": {
+    "api/index.mjs": {
+      "includeFiles": "server/migrations/**"
+    }
+  },
   "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.mjs" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

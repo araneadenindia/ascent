@@ -7,7 +7,9 @@ import { hashPassword } from "./auth.mjs";
 import { normalizePricingConfig } from "./pricing.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const defaultDbPath = path.join(__dirname, "data", "ascent_events.sqlite");
+const defaultDbPath = process.env.VERCEL
+  ? path.join("/tmp", "ascent_events.sqlite")
+  : path.join(__dirname, "data", "ascent_events.sqlite");
 const migrationsDir = path.join(__dirname, "migrations");
 
 function hasColumn(db, tableName, colName) {
